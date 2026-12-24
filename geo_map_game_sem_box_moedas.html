@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070e1a">
+<title>The Geo Map Game</title>
+<style>
+  :root {
+    --bg: #070e1a;
+    --bg2: #0d192e;
+    --card: rgba(16, 30, 54, 0.78);
+    --card-border: rgba(110, 168, 254, 0.16);
+    --text: #eef4ff;
+    --muted: #8ea3c4;
+    --accent: #38bdf8;
+    --accent2: #2563eb;
+    --good: #22c55e;
+    --bad: #ef4444;
+    --dock-h: 64px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #102446 0%, var(--bg) 62%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    user-select: none;
+  }
+  button, input { font-family: inherit; color: inherit; }
+
+  /* App Shell */
+  #app {
+    display: flex; flex-direction: column;
+    width: 100%; height: 100dvh; max-width: 480px; margin: 0 auto;
+    padding-top: var(--safe-t);
+    overflow: hidden; position: relative;
+  }
+  .views { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .view {
+    display: none; flex-direction: column;
+    width: 100%; height: 100%; min-height: 0;
+    padding: 12px 14px; overflow: hidden;
+  }
+  .view.active { display: flex; }
+
+  /* Language switcher */
+  .lang-bar {
+    display: flex; justify-content: flex-end; gap: 6px;
+    flex-shrink: 0; margin-bottom: 6px;
+  }
+  .lang-btn {
+    border: 1px solid var(--card-border); background: rgba(255,255,255,0.04);
+    color: var(--muted); font-size: 11px; font-weight: 700;
+    padding: 5px 9px; border-radius: 999px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .lang-btn.active {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: #fff; border-color: transparent;
+  }
+
+  /* Home View */
+  #homeView { justify-content: space-between; text-align: center; padding-bottom: 16px; }
+  .hero {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; min-height: 0;
+  }
+  .logo-badge {
+    width: 72px; height: 72px; border-radius: 22px;
+    background: linear-gradient(145deg, rgba(56,189,248,0.22), rgba(37,99,235,0.18));
+    border: 1px solid rgba(56,189,248,0.35);
+    display: grid; place-items: center;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+  }
+  .hero h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .hero p { font-size: 13px; color: var(--muted); max-width: 260px; line-height: 1.45; }
+  .stats-pill {
+    display: flex; gap: 14px; background: var(--card);
+    border: 1px solid var(--card-border); border-radius: 999px;
+    padding: 8px 16px; font-size: 12px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .stats-pill span strong { color: var(--accent); }
+  .primary-btn {
+    width: 100%; height: 50px; border: none; border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(37,99,235,0.38);
+    flex-shrink: 0; transition: transform 0.1s ease, opacity 0.15s ease;
+  }
+  .primary-btn:active { transform: scale(0.98); }
+  .primary-btn:disabled { opacity: 0.4; box-shadow: none; cursor: default; }
+
+  /* Level Select */
+  #levelView { gap: 12px; }
+  .view-header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; gap: 8px;
+  }
+  .view-header h2 { font-size: 20px; font-weight: 800; }
+  .view-sub { font-size: 12px; color: var(--muted); }
+  .level-list {
+    display: flex; flex-direction: column; gap: 10px;
+    flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 8px;
+  }
+  .level-card {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px; border-radius: 16px;
+    background: var(--card); border: 1px solid var(--card-border);
+    cursor: pointer; text-align: left; flex-shrink: 0;
+  }
+  .level-card:active { transform: scale(0.98); border-color: var(--accent); }
+  .level-title { font-size: 15px; font-weight: 700; }
+  .level-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .level-badge {
+    font-size: 12px; font-weight: 800; color: var(--accent);
+    background: rgba(56,189,248,0.12); padding: 6px 10px; border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Game View - STRICT ONE-SCREEN FIT (NO SCROLL) */
+  #gameView {
+    gap: clamp(6px, 1.4vh, 10px);
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .game-top {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0; font-size: 12px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip {
+    background: var(--card); border: 1px solid var(--card-border);
+    padding: 5px 10px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .progress-track {
+    width: 100%; height: 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); overflow: hidden; flex-shrink: 0;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width 0.25s ease;
+  }
+  .flag-stage {
+    flex: 1; min-height: 0; max-height: 28vh;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 18px; padding: clamp(8px, 1.8vh, 14px);
+  }
+  .flag-stage img {
+    max-width: 100%; max-height: 100%;
+    object-fit: contain; border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .options {
+    display: flex; flex-direction: column;
+    gap: clamp(6px, 1.2vh, 8px);
+    flex-shrink: 0;
+  }
+  .opt-btn {
+    width: 100%; min-height: clamp(40px, 5.8vh, 48px);
+    padding: 8px 14px; border-radius: 13px;
+    background: rgba(16, 30, 54, 0.9);
+    border: 1px solid var(--card-border);
+    color: var(--text); font-size: clamp(13px, 2vh, 15px); font-weight: 600;
+    text-align: center; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .opt-btn:active:not(:disabled) { transform: scale(0.985); }
+  .opt-btn.correct { background: rgba(34,197,94,0.22); border-color: var(--good); color: #bbf7d0; }
+  .opt-btn.wrong { background: rgba(239,68,68,0.22); border-color: var(--bad); color: #fecaca; }
+  .continue-wrap { flex-shrink: 0; height: clamp(44px, 6.2vh, 50px); }
+  .continue-wrap .primary-btn { height: 100%; font-size: 15px; border-radius: 14px; }
+
+  /* Result View */
+  #resultView { justify-content: center; align-items: center; text-align: center; gap: 14px; }
+  .result-card {
+    width: 100%; background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 22px; padding: 24px 18px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .score-big { font-size: 42px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+  /* Collection View - FIXED FILTER TABS & CLEAN LOCK SVG */
+  #collView { gap: 10px; }
+  .reset-btn {
+    border: 1px solid var(--card-border); background: rgba(255,255,255,0.05);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .search-input {
+    width: 100%; height: 42px; border-radius: 12px;
+    border: 1px solid var(--card-border); background: rgba(11,22,42,0.9);
+    padding: 0 12px; font-size: 14px; outline: none; flex-shrink: 0;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .tabs-row {
+    display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden;
+    flex-shrink: 0; min-height: 34px; padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .tabs-row::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex-shrink: 0; height: 32px; padding: 0 12px;
+    border-radius: 999px; border: 1px solid var(--card-border);
+    background: rgba(255,255,255,0.04); color: var(--muted);
+    font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    display: inline-flex; align-items: center;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: #fff; border-color: transparent;
+  }
+  .coll-grid {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    align-content: start; padding-bottom: 10px;
+  }
+  .coll-card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 12px; padding: 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    cursor: pointer;
+  }
+  .flag-thumb {
+    width: 100%; aspect-ratio: 3 / 2; border-radius: 7px;
+    overflow: hidden; position: relative; background: #0d1b30;
+  }
+  .flag-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .coll-card.locked .flag-thumb img { filter: grayscale(1) brightness(0.42); }
+  .lock-overlay {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: rgba(7,14,26,0.28);
+  }
+  .lock-overlay svg { width: 18px; height: 18px; stroke: rgba(255,255,255,0.82); fill: none; stroke-width: 2; }
+  .coll-name {
+    font-size: 10.5px; font-weight: 600; text-align: center;
+    width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Missions View */
+  #missView { gap: 10px; }
+  .miss-list {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px;
+  }
+  .miss-card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
+    flex-shrink: 0;
+  }
+  .miss-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .miss-title { font-size: 13.5px; font-weight: 700; }
+  .miss-xp { font-size: 11px; font-weight: 800; color: var(--accent); }
+  .miss-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .miss-fill { height: 100%; background: var(--good); transition: width 0.25s; }
+  .miss-foot { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+  .claim-btn {
+    border: none; border-radius: 8px; padding: 4px 10px;
+    background: var(--good); color: #052e16; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+
+  /* Bottom Dock */
+  .dock {
+    height: calc(var(--dock-h) + var(--safe-b));
+    padding-bottom: var(--safe-b);
+    background: rgba(9, 17, 32, 0.94);
+    border-top: 1px solid var(--card-border);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    flex-shrink: 0; backdrop-filter: blur(12px);
+  }
+  .dock-btn {
+    background: none; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  }
+  .dock-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+  .dock-btn.active { color: var(--accent); }
+
+  /* Translator dropdown and community link */
+  .lang-bar { position:relative; z-index:20; }
+  .translator { position:relative; }
+  .translate-toggle {
+    display:flex; align-items:center; gap:9px; min-height:38px; padding:7px 12px;
+    border:1px solid var(--card-border); border-radius:12px; background:rgba(255,255,255,.07);
+    color:var(--text); font-size:12px; font-weight:750; cursor:pointer;
+  }
+  .translate-toggle svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; }
+  .translate-chevron { color:var(--muted); font-size:13px; }
+  .translate-menu {
+    position:absolute; top:calc(100% + 8px); right:0; width:176px; padding:6px;
+    border:1px solid var(--card-border); border-radius:13px; background:#101e36;
+    box-shadow:0 16px 36px rgba(0,0,0,.4); display:grid; gap:4px;
+  }
+  .translate-menu[hidden] { display:none; }
+  .translate-menu .lang-btn {
+    width:100%; display:flex; justify-content:space-between; align-items:center;
+    padding:10px 11px; border:0; border-radius:8px; background:transparent;
+    color:var(--text); font-size:13px; text-align:left;
+  }
+  .translate-menu .lang-btn span { color:var(--muted); font-size:11px; }
+  .translate-menu .lang-btn.active { background:rgba(56,189,248,.16); color:#7dd3fc; }
+  .discord-link {
+    display:flex; align-items:center; justify-content:center; gap:9px; width:100%;
+    max-width:280px; min-height:44px; margin:10px auto 0; padding:10px 15px;
+    border:1px solid rgba(125,145,255,.35); border-radius:12px;
+    background:rgba(88,101,242,.14); color:#c7ceff; text-decoration:none;
+    font-size:12px; font-weight:750; transition:background .18s, transform .18s;
+  }
+  .discord-link:hover { background:rgba(88,101,242,.26); transform:translateY(-1px); }
+  .discord-link svg { width:20px; height:20px; flex:none; }
+  /* Responsive layout: retain the compact phone experience, expand naturally on tablets/desktops. */
+  .lang-btn { display:inline-flex; align-items:center; gap:5px; }
+  .lang-flag { font-size:15px; line-height:1; }
+  button:focus-visible, input:focus-visible { outline:2px solid #7dd3fc; outline-offset:3px; }
+  .coll-grid { grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); }
+  @media (min-width: 700px) {
+    #app { max-width: 1180px; }
+    .view { padding: clamp(24px, 4vw, 52px) clamp(28px, 6vw, 76px); }
+    #homeView { padding-bottom: 34px; }
+    .hero { gap: 20px; }
+    .hero h1 { font-size: clamp(34px, 4vw, 52px); }
+    .hero p { font-size: 16px; max-width: 460px; }
+    .logo-badge { width:88px; height:88px; }
+    .stats-pill { font-size:14px; padding:11px 22px; }
+    .primary-btn { max-width:560px; align-self:center; height:58px; }
+    #levelView { gap:20px; }
+    .level-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:14px; }
+    .level-card { min-height:104px; padding:20px 22px; }
+    .level-title { font-size:18px; }
+    .level-desc { font-size:14px; }
+    #gameView { max-width:900px; align-self:center; width:100%; margin:auto; }
+    .flag-stage { max-height:40vh; min-height:190px; }
+    .options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .opt-btn { min-height:58px; font-size:16px; }
+    .continue-wrap { width:100%; }
+    .coll-grid { grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:12px; }
+    .coll-card { padding:9px; gap:8px; border-radius:14px; }
+    .coll-name { font-size:12px; }
+    .miss-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:14px; }
+    .miss-card { padding:16px; }
+    .miss-title { font-size:15px; }
+    .dock { height:76px; }
+    .dock-btn { font-size:12px; gap:5px; }
+    .dock-btn svg { width:23px; height:23px; }
+  }
+  @media (max-width: 360px) {
+    .view { padding-left:10px; padding-right:10px; }
+    .lang-btn { padding:5px 7px; }
+    .coll-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+    .stats-pill { gap:8px; padding:7px 10px; font-size:11px; }
+    .hero h1 { font-size:24px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .view { padding-top:8px; padding-bottom:8px; }
+    .hero { gap:6px; }
+    .logo-badge { width:48px; height:48px; border-radius:14px; }
+    .hero p { font-size:11px; }
+    .flag-stage { max-height:32vh; }
+    .dock { height:54px; }
+  }
+
+
+  .xp-panel { width:100%; max-width:330px; padding:10px 13px; border:1px solid var(--card-border); border-radius:13px; background:rgba(16,30,54,.72); text-align:left; }
+  .xp-label,.xp-numbers { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:10px; color:var(--muted); }
+  .xp-label strong { color:var(--accent); font-size:10px; }
+  .xp-track { height:9px; margin:7px 0 5px; border-radius:99px; overflow:hidden; background:rgba(255,255,255,.1); }
+  .xp-fill { height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,var(--accent2),var(--accent)); transition:width .35s ease; }
+  .xp-numbers { font-variant-numeric:tabular-nums; }
+  .game-toast { position:absolute; z-index:100; top:calc(var(--safe-t) + 12px); left:50%; width:max-content; max-width:calc(100% - 28px); padding:12px 16px; border:1px solid rgba(74,222,128,.45); border-radius:14px; background:#102b27; color:#eafff1; box-shadow:0 12px 34px rgba(0,0,0,.38); font-size:13px; font-weight:750; line-height:1.4; text-align:center; opacity:0; pointer-events:none; transform:translate(-50%,-14px); transition:opacity .22s ease,transform .22s ease; }
+  .game-toast.show { opacity:1; transform:translate(-50%,0); }
+  .game-toast.level-up { border-color:rgba(56,189,248,.55); background:#102744; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="views">
+    <!-- HOME -->
+    <section id="homeView" class="view active">
+      <div class="lang-bar">
+        <div class="translator">
+          <button class="translate-toggle" id="translateToggle" aria-expanded="false" aria-controls="translateMenu" aria-label="Choose language">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="M3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.5 5.5 3.5 9s-1.1 6.5-3.5 9c-2.4-2.5-3.5-5.5-3.5-9S9.6 5.5 12 3Z"/></svg>
+            <span id="currentLanguage">English</span><span class="translate-chevron">▾</span>
+          </button>
+          <div class="translate-menu" id="translateMenu" hidden>
+            <button class="lang-btn" data-lang="en">English</button>
+            <button class="lang-btn" data-lang="pt">Português</button>
+            <button class="lang-btn" data-lang="es">Español</button>
+          </div>
+        </div>
+      </div>
+      <div class="hero">
+        <div class="logo-badge">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.8">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+        </div>
+        <h1>The Geo Map Game</h1>
+        <p data-i18n="heroSub">Identify world flags, unlock your collection, and complete daily missions.</p>
+        <div class="stats-pill">
+          <span><strong id="homeFound">0</strong> / <span id="homeTotal">0</span></span>
+          <span>XP: <strong id="homeXP">0</strong></span>
+          <span>LVL <strong id="homeLvl">1</strong></span>
+        </div>
+        <div class="xp-panel" aria-live="polite">
+          <div class="xp-label"><span id="xpLevelLabel">Level 1 progress</span><strong id="xpRemaining">150 XP to next level</strong></div>
+          <div class="xp-track"><div class="xp-fill" id="xpFill"></div></div>
+          <div class="xp-numbers"><span id="xpCurrent">0 XP</span><span id="xpNext">150 XP</span></div>
+        </div>
+      </div>
+      <button class="primary-btn" id="startBtn" data-i18n="start">Start Game</button>
+      <a class="discord-link" href="https://discord.gg/We6xFMA8uY" target="_blank" rel="noopener noreferrer" aria-label="Join our Discord server">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.2A18.8 18.8 0 0 0 15.1 3.8l-.6 1.2a17.2 17.2 0 0 0-5 0l-.6-1.2a18.8 18.8 0 0 0-4.6 1.4C1.4 9.5.6 13.7 1 17.8a18.7 18.7 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 11 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.7 18.7 0 0 0 5.7-2.9c.5-4.8-.8-8.9-3.3-12.6ZM8.6 14.8c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.8 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
+        <span data-i18n="joinDiscord">Join our Discord</span>
+      </a>
+    </section>
+
+    <!-- LEVELS -->
+    <section id="levelView" class="view">
+      <div class="view-header">
+        <div>
+          <h2 data-i18n="selectRound">Select Round</h2>
+          <div class="view-sub" data-i18n="chooseLength">Choose how many flags to play</div>
+        </div>
+      </div>
+      <div class="level-list" id="levelList"></div>
+    </section>
+
+    <!-- GAME (STRICT ONE SCREEN FIT) -->
+    <section id="gameView" class="view">
+      <div class="game-top">
+        <span class="chip"><span id="qIndex">1</span>/<span id="qTotal">10</span></span>
+        <span class="chip">🔥 <span id="qStreak">0</span></span>
+        <span class="chip">★ <span id="qScore">0</span></span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="qProgress"></div></div>
+      <div class="flag-stage"><img id="qFlag" src="" alt="Flag"></div>
+      <div class="options" id="qOptions"></div>
+      <div class="continue-wrap">
+        <button class="primary-btn" id="nextBtn" disabled data-i18n="continue">Continue</button>
+      </div>
+    </section>
+
+    <!-- RESULT -->
+    <section id="resultView" class="view">
+      <div class="result-card">
+        <div class="view-sub" data-i18n="roundComplete">Round Complete</div>
+        <div class="score-big" id="resScore">0/10</div>
+        <div id="resXP" style="font-size:14px;font-weight:700;color:#22c55e">+0 XP</div>
+        <button class="primary-btn" id="playAgainBtn" data-i18n="playAgain">Play Again</button>
+      </div>
+    </section>
+
+    <!-- COLLECTION -->
+    <section id="collView" class="view">
+      <div class="view-header">
+        <div>
+          <h2 data-i18n="collection">Collection</h2>
+          <div class="view-sub"><span id="collCount">0</span> / <span id="collTotal">0</span> <span data-i18n="discovered">discovered</span></div>
+        </div>
+        <button class="reset-btn" id="resetBtn" data-i18n="reset">Reset</button>
+      </div>
+      <input type="text" class="search-input" id="searchInput" data-i18n-ph="searchPh" placeholder="Search country...">
+      <div class="tabs-row" id="continentTabs"></div>
+      <div class="coll-grid" id="collGrid"></div>
+    </section>
+
+    <!-- MISSIONS -->
+    <section id="missView" class="view">
+      <div class="view-header">
+        <div>
+          <h2 data-i18n="missions">Missions</h2>
+          <div class="view-sub"><span data-i18n="level">Level</span> <span id="missLvl">1</span> • <span id="missXP">0</span> XP</div>
+        </div>
+      </div>
+      <div class="miss-list" id="missList"></div>
+    </section>
+  </div>
+
+  <div class="game-toast" id="gameToast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- BOTTOM DOCK -->
+  <nav class="dock">
+    <button class="dock-btn active" data-view="homeView">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+      <span data-i18n="navHome">Home</span>
+    </button>
+    <button class="dock-btn" data-view="levelView">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg>
+      <span data-i18n="navPlay">Play</span>
+    </button>
+    <button class="dock-btn" data-view="collView">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span data-i18n="navCollection">Collection</span>
+    </button>
+    <button class="dock-btn" data-view="missView">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+      <span data-i18n="navMissions">Missions</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+const I18N = {
+  en: {
+    heroSub: "Identify world flags, unlock your collection, and complete daily missions.",
+    start: "Start Game", selectRound: "Select Round", chooseLength: "Choose how many flags to play",
+    continue: "Continue", finish: "Finish", roundComplete: "Round Complete", playAgain: "Play Again",
+    collection: "Collection", discovered: "discovered", reset: "Reset", searchPh: "Search country...",
+    missions: "Missions", level: "Level", claim: "Claim", claimed: "Claimed", joinDiscord: "Join our Discord",
+    translator: "Language", missionFlags: "Answer {n} flags correctly", missionContinent: "Answer {n} flags from {continent}",
+    navHome: "Home", navPlay: "Play", navCollection: "Collection", navMissions: "Missions",
+    all: "All", Europe: "Europe", Americas: "Americas", Asia: "Asia", Africa: "Africa", Oceania: "Oceania",
+    confirmReset: "Reset all saved progress?", flags: "flags",
+    easy: "Easy", medium: "Medium", hard: "Hard", extreme: "Extreme"
+  },
+  pt: {
+    heroSub: "Identifica bandeiras do mundo, desbloqueia a tua coleção e completa missões.",
+    start: "Começar Jogo", selectRound: "Escolher Ronda", chooseLength: "Escolhe quantas bandeiras queres jogar",
+    continue: "Continuar", finish: "Terminar", roundComplete: "Ronda Concluída", playAgain: "Jogar Novamente",
+    collection: "Coleção", discovered: "descobertos", reset: "Repor", searchPh: "Pesquisar país...",
+    missions: "Missões", level: "Nível", claim: "Reclamar", claimed: "Reclamado", joinDiscord: "Junta-te ao nosso Discord",
+    translator: "Idioma", missionFlags: "Acerta {n} bandeiras", missionContinent: "Acerta {n} bandeiras da região {continent}",
+    navHome: "Início", navPlay: "Jogar", navCollection: "Coleção", navMissions: "Missões",
+    all: "Todos", Europe: "Europa", Americas: "Américas", Asia: "Ásia", Africa: "África", Oceania: "Oceânia",
+    confirmReset: "Repor todo o progresso guardado?", flags: "bandeiras",
+    easy: "Fácil", medium: "Médio", hard: "Difícil", extreme: "Extremo"
+  },
+  es: {
+    heroSub: "Identifica banderas del mundo, desbloquea tu colección y completa misiones.",
+    start: "Empezar Juego", selectRound: "Elegir Ronda", chooseLength: "Elige cuántas banderas jugar",
+    continue: "Continuar", finish: "Finalizar", roundComplete: "Ronda Completada", playAgain: "Jugar de Nuevo",
+    collection: "Colección", discovered: "descubiertos", reset: "Reiniciar", searchPh: "Buscar país...",
+    missions: "Misiones", level: "Nivel", claim: "Reclamar", claimed: "Reclamado", joinDiscord: "Únete a nuestro Discord",
+    translator: "Idioma", missionFlags: "Acierta {n} banderas", missionContinent: "Acierta {n} banderas de {continent}",
+    navHome: "Inicio", navPlay: "Jugar", navCollection: "Colección", navMissions: "Misiones",
+    all: "Todos", Europe: "Europa", Americas: "Américas", Asia: "Asia", Africa: "África", Oceania: "Oceanía",
+    confirmReset: "¿Reiniciar todo el progreso guardado?", flags: "banderas",
+    easy: "Fácil", medium: "Medio", hard: "Difícil", extreme: "Extremo"
+  }
+};
+
+const COUNTRY_SOURCE = [
+  ["Brazil","br"],
+  ["Japan","jp"],
+  ["Canada","ca"],
+  ["Germany","de"],
+  ["France","fr"],
+  ["Italy","it"],
+  ["Australia","au"],
+  ["India","in"],
+  ["Mexico","mx"],
+  ["South Africa","za"],
+  ["South Korea","kr"],
+  ["Argentina","ar"],
+  ["Egypt","eg"],
+  ["Norway","no"],
+  ["Portugal","pt"],
+  ["Greece","gr"],
+  ["Spain","es"],
+  ["Sweden","se"],
+  ["Netherlands","nl"],
+  ["Turkey","tr"],
+  ["United States","us"],
+  ["United Kingdom","gb"],
+  ["China","cn"],
+  ["Russia","ru"],
+  ["Switzerland","ch"],
+  ["Austria","at"],
+  ["Belgium","be"],
+  ["Denmark","dk"],
+  ["Finland","fi"],
+  ["Ireland","ie"],
+  ["Poland","pl"],
+  ["Ukraine","ua"],
+  ["Iceland","is"],
+  ["New Zealand","nz"],
+  ["Thailand","th"],
+  ["Vietnam","vn"],
+  ["Indonesia","id"],
+  ["Malaysia","my"],
+  ["Philippines","ph"],
+  ["Singapore","sg"],
+  ["Pakistan","pk"],
+  ["Bangladesh","bd"],
+  ["Nepal","np"],
+  ["Sri Lanka","lk"],
+  ["Saudi Arabia","sa"],
+  ["United Arab Emirates","ae"],
+  ["Israel","il"],
+  ["Morocco","ma"],
+  ["Nigeria","ng"],
+  ["Kenya","ke"],
+  ["Ethiopia","et"],
+  ["Ghana","gh"],
+  ["Chile","cl"],
+  ["Peru","pe"],
+  ["Colombia","co"],
+  ["Cuba","cu"],
+  ["Jamaica","jm"],
+  ["Costa Rica","cr"],
+  ["Panama","pa"],
+  ["Uruguay","uy"],
+  ["Croatia","hr"],
+  ["Serbia","rs"],
+  ["Romania","ro"],
+  ["Bulgaria","bg"],
+  ["Czechia","cz"],
+  ["Slovakia","sk"],
+  ["Hungary","hu"],
+  ["Slovenia","si"],
+  ["Lithuania","lt"],
+  ["Latvia","lv"],
+  ["Estonia","ee"],
+  ["Luxembourg","lu"],
+  ["Qatar","qa"],
+  ["Jordan","jo"],
+  ["Iraq","iq"],
+  ["Iran","ir"],
+  ["Algeria","dz"],
+  ["Tunisia","tn"],
+  ["Senegal","sn"],
+  ["Tanzania","tz"],
+  ["Uganda","ug"],
+  ["Cameroon","cm"],
+  ["Angola","ao"],
+  ["Madagascar","mg"],
+  ["Bolivia","bo"],
+  ["Vatican City","va"],
+  ["San Marino","sm"],
+  ["Liechtenstein","li"],
+  ["Monaco","mc"],
+  ["Andorra","ad"],
+  ["Malta","mt"],
+  ["Cyprus","cy"],
+  ["Maldives","mv"],
+  ["Brunei","bn"],
+  ["Timor-Leste","tl"],
+  ["Bahrain","bh"],
+  ["Fiji","fj"],
+  ["Vanuatu","vu"],
+  ["Solomon Islands","sb"],
+  ["Samoa","ws"],
+  ["Tonga","to"],
+  ["Kiribati","ki"],
+  ["Nauru","nr"],
+  ["Palau","pw"],
+  ["Micronesia","fm"],
+  ["Marshall Islands","mh"],
+  ["Papua New Guinea","pg"],
+  ["Seychelles","sc"],
+  ["Mauritius","mu"],
+  ["Comoros","km"],
+  ["Cape Verde","cv"],
+  ["São Tomé and Príncipe","st"],
+  ["Barbados","bb"],
+  ["Antigua and Barbuda","ag"],
+  ["Dominica","dm"],
+  ["Saint Lucia","lc"],
+  ["Saint Vincent and the Grenadines","vc"],
+  ["Grenada","gd"],
+  ["Saint Kitts and Nevis","kn"],
+  ["Trinidad and Tobago","tt"],
+  ["Bahamas","bs"],
+  ["Haiti","ht"],
+  ["Dominican Republic","do"],
+  ["Afghanistan","af"],
+  ["Albania","al"],
+  ["Armenia","am"],
+  ["Azerbaijan","az"],
+  ["Bosnia and Herzegovina","ba"],
+  ["Burkina Faso","bf"],
+  ["Burundi","bi"],
+  ["Benin","bj"],
+  ["Bhutan","bt"],
+  ["Botswana","bw"],
+  ["Belarus","by"],
+  ["Belize","bz"],
+  ["DR Congo","cd"],
+  ["Central African Republic","cf"],
+  ["Republic of the Congo","cg"],
+  ["Ivory Coast","ci"],
+  ["Djibouti","dj"],
+  ["Ecuador","ec"],
+  ["Eritrea","er"],
+  ["Gabon","ga"],
+  ["Georgia","ge"],
+  ["Gambia","gm"],
+  ["Guinea","gn"],
+  ["Equatorial Guinea","gq"],
+  ["Guatemala","gt"],
+  ["Guinea-Bissau","gw"],
+  ["Guyana","gy"],
+  ["Honduras","hn"],
+  ["Kyrgyzstan","kg"],
+  ["Cambodia","kh"],
+  ["North Korea","kp"],
+  ["Kuwait","kw"],
+  ["Kazakhstan","kz"],
+  ["Laos","la"],
+  ["Lebanon","lb"],
+  ["Liberia","lr"],
+  ["Lesotho","ls"],
+  ["Libya","ly"],
+  ["Moldova","md"],
+  ["Montenegro","me"],
+  ["North Macedonia","mk"],
+  ["Mali","ml"],
+  ["Myanmar","mm"],
+  ["Mongolia","mn"],
+  ["Mauritania","mr"],
+  ["Malawi","mw"],
+  ["Mozambique","mz"],
+  ["Namibia","na"],
+  ["Niger","ne"],
+  ["Nicaragua","ni"],
+  ["Oman","om"],
+  ["Palestine","ps"],
+  ["Paraguay","py"],
+  ["Rwanda","rw"],
+  ["Sudan","sd"],
+  ["Sierra Leone","sl"],
+  ["Somalia","so"],
+  ["Suriname","sr"],
+  ["South Sudan","ss"],
+  ["El Salvador","sv"],
+  ["Syria","sy"],
+  ["Eswatini","sz"],
+  ["Chad","td"],
+  ["Togo","tg"],
+  ["Tajikistan","tj"],
+  ["Turkmenistan","tm"],
+  ["Taiwan","tw"],
+  ["Uzbekistan","uz"],
+  ["Venezuela","ve"],
+  ["Yemen","ye"],
+  ["Zambia","zm"],
+  ["Zimbabwe","zw"],
+  ["Greenland","gl"],
+  ["Puerto Rico","pr"],
+  ["Hong Kong","hk"],
+  ["Macau","mo"],
+  ["Faroe Islands","fo"],
+  ["New Caledonia","nc"],
+  ["French Polynesia","pf"],
+  ["Cayman Islands","ky"],
+  ["Bermuda","bm"],
+  ["Aruba","aw"],
+  ["Curaçao","cw"],
+  ["Turks and Caicos Islands","tc"],
+  ["British Virgin Islands","vg"],
+  ["US Virgin Islands","vi"],
+  ["Guam","gu"],
+  ["American Samoa","as"],
+  ["Northern Mariana Islands","mp"],
+  ["Cook Islands","ck"],
+  ["Niue","nu"],
+  ["Anguilla","ai"],
+  ["Montserrat","ms"],
+  ["Isle of Man","im"],
+  ["Jersey","je"],
+  ["Guernsey","gg"],
+  ["Åland Islands","ax"],
+  ["Falkland Islands","fk"],
+  ["Saint Helena","sh"],
+  ["Saint Pierre and Miquelon","pm"],
+  ["Wallis and Futuna","wf"],
+  ["Western Sahara","eh"],
+  ["Norfolk Island","nf"],
+  ["Pitcairn Islands","pn"],
+  ["Sint Maarten","sx"],
+  ["British Indian Ocean Territory","io"],
+  ["Saint Barthélemy","bl"]
+];
+const REGION_NAMES = {
+  en: new Intl.DisplayNames(["en"], { type: "region" }),
+  pt: new Intl.DisplayNames(["pt-PT"], { type: "region" }),
+  es: new Intl.DisplayNames(["es-ES"], { type: "region" })
+};
+const CONTINENT_CODES = {
+  Europe: "al ad at ax ba be bg by ch cy cz de dk ee es fi fo fr gb gg gi gr hr hu ie im is it je li lt lu lv mc md me mk mt nl no pl pt ro rs ru se si sk sm ua va",
+  Americas: "ag ai aw bb bl bm bs bq br bz ca cl co cr cu cw dm do ec fk gd gf gl gp gt gy hn ht jm kn ky lc mf mq ms mx ni pa pe pm pr py sr sv sx tc tt us uy vc ve vg vi",
+  Asia: "ae af am az bd bh bn bt cn ge hk id il in iq ir jo jp kg kh kp kr kw kz la lb lk mm mn mo mv my np om ph pk ps qa sa sg sy th tj tl tm tr tw uz vn ye",
+  Africa: "ao bf bi bj bw cd cf cg ci cm cv dj dz eg eh er et ga gh gm gn gq gw ke km lr ls ly ma mg ml mr mu mw mz na ne ng rw sc sd sh sl sn so ss st sz td tg tn tz ug za zm zw",
+  Oceania: "as au ck fj fm gu ki mh mp nc nf nr nu nz pf pg pn pw sb to tv vu wf ws"
+};
+const COUNTRIES = COUNTRY_SOURCE.map(([en, code]) => {
+  const region = code.toUpperCase();
+  const cont = Object.keys(CONTINENT_CODES).find(k => CONTINENT_CODES[k].split(" ").includes(code)) || "Asia";
+  const getName = lang => {
+    try { const value = REGION_NAMES[lang].of(region); return value && value !== region ? value : en; }
+    catch { return en; }
+  };
+  return { code, en, pt: getName("pt"), es: getName("es"), cont };
+});
+
+
+const LEVELS = [
+  { key: "easy", count: 10, desc: "Quick warm-up" },
+  { key: "medium", count: 20, desc: "Standard round" },
+  { key: "hard", count: 35, desc: "Challenging run" },
+  { key: "extreme", count: COUNTRIES.length, desc: "All available flags" }
+];
+
+const MISSION_TYPES = [
+  { key: "all", kind: "all", base: 5, step: 5, xp: 45 },
+  { key: "Europe", kind: "continent", continent: "Europe", base: 3, step: 3, xp: 55 },
+  { key: "Americas", kind: "continent", continent: "Americas", base: 3, step: 3, xp: 55 },
+  { key: "Asia", kind: "continent", continent: "Asia", base: 3, step: 3, xp: 55 },
+  { key: "Africa", kind: "continent", continent: "Africa", base: 3, step: 3, xp: 55 },
+  { key: "Oceania", kind: "continent", continent: "Oceania", base: 2, step: 2, xp: 55 }
+];
+
+const STORAGE_KEY = "geo_map_mobile_v3";
+let state = Object.assign({
+  lang: "en", found: [], xp: 0, bestStreak: 0, rounds: 0, claimed: [],
+  correctTotal: 0, correctByContinent: {}, notifiedMissions: []
+}, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
+state.correctTotal = Number(state.correctTotal || 0);
+state.correctByContinent = state.correctByContinent || {};
+state.notifiedMissions = state.notifiedMissions || [];
+
+let activeCont = "all";
+let quiz = { list: [], idx: 0, score: 0, streak: 0, answered: false };
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function t(k) { return (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k; }
+function cName(c) { return c[state.lang] || c.en; }
+function levelFromXP(xp) { return Math.floor(xp / 150) + 1; }
+
+function applyI18n() {
+  document.documentElement.lang = state.lang === "en" ? "en-GB" : state.lang === "pt" ? "pt-PT" : "es-ES";
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === state.lang));
+  const languageNames = { en: "English", pt: "Português", es: "Español" };
+  document.getElementById("currentLanguage").textContent = languageNames[state.lang] || "English";
+  document.getElementById("translateToggle").setAttribute("aria-label", t("translator"));
+  renderStats(); renderLevels(); renderTabs(); renderColl(); renderMissions();
+}
+
+function showView(id) {
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === id));
+  document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.view === id));
+  if (id === "collView") { renderTabs(); renderColl(); }
+  if (id === "missView") renderMissions();
+  if (id === "homeView") renderStats();
+}
+
+function renderStats() {
+  const lvl = levelFromXP(state.xp);
+  const xpInLevel = state.xp % 150;
+  const xpRemaining = 150 - xpInLevel;
+  document.getElementById("homeFound").textContent = state.found.length;
+  document.getElementById("homeTotal").textContent = COUNTRIES.length;
+  document.getElementById("homeXP").textContent = state.xp;
+  document.getElementById("homeLvl").textContent = lvl;
+  document.getElementById("missLvl").textContent = lvl;
+  document.getElementById("missXP").textContent = state.xp;
+  document.getElementById("collCount").textContent = state.found.length;
+  document.getElementById("collTotal").textContent = COUNTRIES.length;
+  const fill = document.getElementById("xpFill");
+  if (fill) fill.style.width = `${(xpInLevel / 150) * 100}%`;
+  const remaining = document.getElementById("xpRemaining");
+  if (remaining) remaining.textContent = `${xpRemaining} XP ${state.lang === "pt" ? "para o próximo nível" : state.lang === "es" ? "para el siguiente nivel" : "to next level"}`;
+  const label = document.getElementById("xpLevelLabel");
+  if (label) label.textContent = `${state.lang === "pt" ? "Progresso do nível" : state.lang === "es" ? "Progreso del nivel" : "Level"} ${lvl}`;
+  const current = document.getElementById("xpCurrent");
+  const next = document.getElementById("xpNext");
+  if (current) current.textContent = `${xpInLevel} XP`;
+  if (next) next.textContent = "150 XP";
+}
+
+function renderLevels() {
+  const box = document.getElementById("levelList");
+  box.innerHTML = "";
+  LEVELS.forEach(l => {
+    const btn = document.createElement("button");
+    btn.className = "level-card";
+    btn.innerHTML = `<div><div class="level-title">${t(l.key)}</div><div class="level-desc">${l.count} ${t("flags")}</div></div><div class="level-badge">${l.count}</div>`;
+    btn.onclick = () => startRound(l.count);
+    box.appendChild(btn);
+  });
+}
+
+function shuffle(arr) { return arr.slice().sort(() => Math.random() - 0.5); }
+
+function startRound(count) {
+  quiz.list = shuffle(COUNTRIES).slice(0, Math.min(count, COUNTRIES.length));
+  quiz.idx = 0; quiz.score = 0; quiz.streak = 0; quiz.answered = false;
+  showView("gameView");
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = quiz.list[quiz.idx];
+  quiz.answered = false;
+  document.getElementById("qIndex").textContent = quiz.idx + 1;
+  document.getElementById("qTotal").textContent = quiz.list.length;
+  document.getElementById("qStreak").textContent = quiz.streak;
+  document.getElementById("qScore").textContent = quiz.score;
+  document.getElementById("qProgress").style.width = `${(quiz.idx / quiz.list.length) * 100}%`;
+  document.getElementById("qFlag").src = `https://flagcdn.com/w320/${q.code}.png`;
+
+  const nextBtn = document.getElementById("nextBtn");
+  nextBtn.disabled = true;
+  nextBtn.textContent = quiz.idx === quiz.list.length - 1 ? t("finish") : t("continue");
+
+  const wrongs = shuffle(COUNTRIES.filter(c => c.code !== q.code)).slice(0, 3);
+  const opts = shuffle([q, ...wrongs]);
+  const box = document.getElementById("qOptions");
+  box.innerHTML = "";
+  opts.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "opt-btn";
+    b.textContent = cName(o);
+    b.onclick = () => answer(b, o.code === q.code, q.code);
+    box.appendChild(b);
+  });
+}
+
+function answer(btn, ok, rightCode) {
+  if (quiz.answered) return;
+  quiz.answered = true;
+  document.querySelectorAll(".opt-btn").forEach(b => {
+    b.disabled = true;
+    const match = COUNTRIES.find(c => cName(c) === b.textContent);
+    if (match && match.code === rightCode) b.classList.add("correct");
+  });
+  if (ok) {
+    btn.classList.add("correct");
+    quiz.score++; quiz.streak++; state.xp += 15;
+    state.correctTotal++;
+    const answeredCountry = COUNTRIES.find(c => c.code === rightCode);
+    if (answeredCountry) state.correctByContinent[answeredCountry.cont] = (state.correctByContinent[answeredCountry.cont] || 0) + 1;
+    if (quiz.streak > state.bestStreak) state.bestStreak = quiz.streak;
+    if (!state.found.includes(rightCode)) state.found.push(rightCode);
+    checkMissionMilestonesDuringRound();
+    renderStats();
+  } else {
+    btn.classList.add("wrong");
+    quiz.streak = 0;
+  }
+  document.getElementById("qStreak").textContent = quiz.streak;
+  document.getElementById("qScore").textContent = quiz.score;
+  document.getElementById("nextBtn").disabled = false;
+  save();
+}
+
+document.getElementById("nextBtn").onclick = () => {
+  if (!quiz.answered) return;
+  if (quiz.idx < quiz.list.length - 1) {
+    quiz.idx++; renderQuestion();
+  } else {
+    state.rounds++; save(); renderStats();
+    document.getElementById("resScore").textContent = `${quiz.score}/${quiz.list.length}`;
+    document.getElementById("resXP").textContent = `+${quiz.score * 15} XP`;
+    showView("resultView");
+  }
+};
+
+function renderTabs() {
+  const conts = ["all", "Europe", "Americas", "Asia", "Africa", "Oceania"];
+  const box = document.getElementById("continentTabs");
+  box.innerHTML = "";
+  conts.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "tab-btn" + (activeCont === c ? " active" : "");
+    b.textContent = t(c);
+    b.onclick = () => { activeCont = c; renderTabs(); renderColl(); };
+    box.appendChild(b);
+  });
+}
+
+function renderColl() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  const grid = document.getElementById("collGrid");
+  grid.innerHTML = "";
+  const list = COUNTRIES.filter(c => {
+    const okCont = activeCont === "all" || c.cont === activeCont;
+    const okQ = !q || cName(c).toLowerCase().includes(q);
+    return okCont && okQ;
+  });
+  list.forEach(c => {
+    const unlocked = state.found.includes(c.code);
+    const card = document.createElement("div");
+    card.className = "coll-card" + (unlocked ? "" : " locked");
+    card.innerHTML = `
+      <div class="flag-thumb">
+        <img src="https://flagcdn.com/w160/${c.code}.png" loading="lazy" alt="${cName(c)}">
+        ${unlocked ? "" : `<div class="lock-overlay"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>`}
+      </div>
+      <div class="coll-name">${cName(c)}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+let toastTimer = null;
+function showGameToast(message, isLevelUp = false) {
+  const toast = document.getElementById("gameToast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.toggle("level-up", isLevelUp);
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
+}
+
+function checkMissionMilestonesDuringRound() {
+  const completed = [];
+  for (const mission of MISSION_TYPES) {
+    const total = mission.kind === "all"
+      ? state.correctTotal
+      : Number(state.correctByContinent[mission.continent] || 0);
+    if (total <= 0 || total % mission.base !== 0) continue;
+    const stage = total / mission.base - 1;
+    const missionId = `${mission.key}:${stage}`;
+    if ((state.claimed || []).includes(missionId) || state.notifiedMissions.includes(missionId)) continue;
+    state.notifiedMissions.push(missionId);
+    const reward = mission.xp + stage * 5;
+    const name = mission.kind === "all"
+      ? (state.lang === "pt" ? "Bandeiras" : state.lang === "es" ? "Banderas" : "Flags")
+      : t(mission.continent);
+    const title = state.lang === "pt"
+      ? `Missão concluída: ${mission.base + stage * mission.step} ${mission.kind === "all" ? "bandeiras" : `bandeiras de ${name}`}! Vai a Missões para reclamar +${reward} XP.`
+      : state.lang === "es"
+        ? `¡Misión completada: ${mission.base + stage * mission.step} ${mission.kind === "all" ? "banderas" : `banderas de ${name}`}! Ve a Misiones para reclamar +${reward} XP.`
+        : `Mission completed: ${mission.base + stage * mission.step} ${mission.kind === "all" ? "flags" : `${name} flags`}! Visit Missions to claim +${reward} XP.`;
+    completed.push(title);
+  }
+  if (completed.length) {
+    save();
+    // Queue notifications so simultaneous milestones are each visible during play.
+    completed.forEach((message, index) => {
+      setTimeout(() => showGameToast(message), index * 3400);
+    });
+  }
+}
+
+function renderMissions() {
+  const box = document.getElementById("missList");
+  box.innerHTML = "";
+  MISSION_TYPES.forEach(m => {
+    const val = m.kind === "all" ? state.correctTotal : Number(state.correctByContinent[m.continent] || 0);
+    const completedStage = Math.floor(val / m.base);
+    const stage = val > 0 && val % m.base === 0 ? completedStage - 1 : completedStage;
+    const target = m.base + stage * m.step;
+    const progress = val - (stage * m.base);
+    const missionId = `${m.key}:${stage}`;
+    const claimed = (state.claimed || []).includes(missionId);
+    const continentName = t(m.continent || "all");
+    const title = m.kind === "all"
+      ? t("missionFlags").replace("{n}", target)
+      : t("missionContinent").replace("{n}", target).replace("{continent}", continentName);
+    const done = progress >= m.base;
+    const pct = Math.min(100, (progress / m.base) * 100);
+    const card = document.createElement("div");
+    card.className = "miss-card";
+    card.innerHTML = `
+      <div class="miss-top">
+        <div class="miss-title">${title}</div>
+        <div class="miss-xp">+${m.xp + stage * 5} XP</div>
+      </div>
+      <div class="miss-bar"><div class="miss-fill" style="width:${pct}%"></div></div>
+      <div class="miss-foot">
+        <span>${progress} / ${m.base}</span>
+        ${claimed ? `<span>${t("claimed")}</span>` : done ? `<button class="claim-btn">${t("claim")}</button>` : `<span>${progress} / ${m.base}</span>`}
+      </div>`;
+    const claimButton = card.querySelector(".claim-btn");
+    if (claimButton) claimButton.onclick = () => {
+      const previousLevel = levelFromXP(state.xp);
+      const reward = m.xp + stage * 5;
+      state.claimed.push(missionId);
+      state.xp += reward;
+      save();
+      renderStats();
+      renderMissions();
+      const completedText = state.lang === "pt" ? "Missão concluída!" : state.lang === "es" ? "¡Misión completada!" : "Mission completed!";
+      showGameToast(`${completedText} +${reward} XP`, levelFromXP(state.xp) > previousLevel);
+      if (levelFromXP(state.xp) > previousLevel) {
+        setTimeout(() => showGameToast(state.lang === "pt" ? `Subiste para o nível ${levelFromXP(state.xp)}!` : state.lang === "es" ? `¡Has subido al nivel ${levelFromXP(state.xp)}!` : `Level up! You reached level ${levelFromXP(state.xp)}!`, true), 850);
+      }
+    };
+    box.appendChild(card);
+  });
+}
+
+/* Events */
+document.querySelectorAll(".dock-btn").forEach(b => b.onclick = () => showView(b.dataset.view));
+document.getElementById("startBtn").onclick = () => showView("levelView");
+document.getElementById("playAgainBtn").onclick = () => showView("levelView");
+document.getElementById("searchInput").oninput = renderColl;
+document.getElementById("resetBtn").onclick = () => {
+  if (confirm(t("confirmReset"))) {
+    state.found = []; state.xp = 0; state.bestStreak = 0; state.rounds = 0; state.claimed = []; state.correctTotal = 0; state.correctByContinent = {}; state.notifiedMissions = [];
+    save(); renderStats(); renderColl(); renderMissions();
+  }
+};
+document.querySelectorAll(".lang-btn").forEach(b => {
+  b.onclick = () => {
+    state.lang = b.dataset.lang; save(); applyI18n();
+    document.getElementById("translateMenu").hidden = true;
+    document.getElementById("translateToggle").setAttribute("aria-expanded", "false");
+  };
+});
+document.getElementById("translateToggle").onclick = () => {
+  const menu = document.getElementById("translateMenu");
+  menu.hidden = !menu.hidden;
+  document.getElementById("translateToggle").setAttribute("aria-expanded", String(!menu.hidden));
+};
+document.addEventListener("click", event => {
+  if (!document.querySelector(".translator").contains(event.target)) {
+    document.getElementById("translateMenu").hidden = true;
+    document.getElementById("translateToggle").setAttribute("aria-expanded", "false");
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    document.getElementById("translateMenu").hidden = true;
+    document.getElementById("translateToggle").setAttribute("aria-expanded", "false");
+  }
+});
+
+applyI18n();
+</script>
+</body>
+</html>
